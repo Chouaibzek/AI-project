@@ -1,0 +1,29 @@
+# --- Python (llm/, engine/) ---
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+
+# --- Données et artefacts : téléchargés ou générés, vérifiés par hash (voir llm/data/SOURCES.md) ---
+llm/data/raw/
+llm/checkpoints/
+llm/runs/*/checkpoints/
+
+# --- Rust (gateway/) ---
+gateway/target/
+
+# --- Secrets : jamais dans Git (menace T-033) ---
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+
+# --- Claude Code (préférences locales) ---
+.claude/settings.local.json
+*-workspace/
+
+# --- Résultats Red Team bruts (peuvent contenir du contenu nuisible généré) ---
+redteam/results/
