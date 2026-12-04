@@ -16,5 +16,7 @@ Chaque décision d'architecture ou de sécurité est documentée ici (voir le sk
 | 0010 | [Modèle de base Qwen3-1.7B affiné avec LoRA](0010-modele-de-base-qwen3-lora.md) | Accepté | 2026-12-04 |
 | 0011 | [Domaine : assistant sur les concepts de cybersécurité](0011-assistant-cybersecurite.md) | Accepté | 2026-12-04 |
 | 0012 | [Mémoire de conversation gardée côté serveur](0012-memoire-conversation-cote-serveur.md) | Accepté | 2026-12-04 |
+| 0013 | [Registre vérifié des sources de cybersécurité](0013-registre-sources-cybersecurite.md) | Accepté | 2026-12-04 |
+| 0014 | [Méthode d'évaluation : quatre classes, notation par Claude](0014-methode-evaluation.md) | Accepté | 2026-12-04 |
 
 **Décisions en attente :** matériel d'entraînement (GPU local ou non).

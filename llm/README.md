@@ -96,13 +96,22 @@ Le modèle de production est **Qwen3-1.7B** (Apache 2.0), téléchargé à une r
 
 C'est le comportement attendu du modèle seul : fluide, mais avec des erreurs affirmées avec assurance. Le RAG (phase 9) et l'affinage (phase 10) doivent les corriger, et le jeu d'évaluation doit le mesurer.
 
+### Sources de cybersécurité
+
+OWASP (Cheat Sheets, Top 10:2025), MITRE (ATT&CK v20.1, CWE 5.0, CAPEC 3.9) et NIST (SP 800-63B-4, 800-61r3). Chaque source est épinglée à une version et vérifiée fichier par fichier ([`data/SOURCES.md`](data/SOURCES.md), [ADR-0013](../docs/architecture/adr/0013-registre-sources-cybersecurite.md)).
+
+```powershell
+.venv\Scripts\python -m sources.fetch            # ~85 Mo, SHA-256 vérifiés
+.venv\Scripts\python -m sources.fetch --verify   # vérifie sans télécharger
+```
+
 ## Tests
 
 ```powershell
 .venv\Scripts\python -m pytest
 ```
 
-`tests/test_dataset_integrity.py` prouve qu'un dataset altéré ou servi en HTTP est refusé. C'est la première preuve du registre de menaces (T-023).
+`tests/test_dataset_integrity.py` prouve qu'un dataset altéré ou servi en HTTP est refusé. C'est la première preuve du registre de menaces (T-023). `tests/test_sources.py` étend cette preuve aux sources de cybersécurité : version épinglée, hôtes HTTPS autorisés (y compris pour les redirections), taille bornée, extraction zip sûre, chemins hors du dossier refusés. Ces tests tournent hors ligne.
 
 ## Données
 

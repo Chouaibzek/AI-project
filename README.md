@@ -3,7 +3,7 @@
 > Projet de portfolio (Master Cybersécurité → Architecte Sécurité).
 > Spécialiser un **petit LLM open-source** (Qwen3-1.7B, affiné avec LoRA) en **assistant sur les concepts de cybersécurité**, l'exposer sur un site portfolio derrière un **pare-feu IA écrit en Rust**, le déployer sur le cloud de façon économique, puis **l'attaquer (Red Teaming)** pour mesurer l'efficacité des défenses.
 
-**Statut :** 🟡 Phases 0 à 2 terminées (architecture, modèle de menaces, fondamentaux du LLM, tokenizer BPE). Prochaine étape : Phase 3, modèle de base Qwen3-1.7B et données de cybersécurité.
+**Statut :** 🟡 Phases 0 à 2 terminées (architecture, modèle de menaces, fondamentaux du LLM, tokenizer BPE). Phase 3 en cours : modèle de base Qwen3-1.7B vérifié, sources de cybersécurité au registre. Prochaine étape : jeu d'évaluation d'environ 100 questions.
 
 ---
 
@@ -307,7 +307,7 @@ Docker Compose, Terraform (`azurerm`), GitHub Actions (OIDC), Cloudflare, Tailsc
 ### Phase 3 — Modèle de base et données (1 sem.)
 - [x] Téléchargement de Qwen3-1.7B : révision épinglée, SHA-256, `safetensors` uniquement, licence vérifiée (T-039) → [`llm/base_model/`](llm/base_model/MANIFEST.md)
 - [x] Test T-004 sur le tokenizer de Qwen3 : le texte `<|im_start|>` n'est jamais converti en token spécial. Faille mesurée : le comportement par défaut, `apply_chat_template` et même `split_special_tokens=True` (pour `<think>`) sont vulnérables → [`llm/base_model/chat.py`](llm/base_model/chat.py), [`llm/tests/test_qwen_tokenizer.py`](llm/tests/test_qwen_tokenizer.py)
-- [ ] Sources de cybersécurité ajoutées au registre (licence, usage commercial, SHA-256)
+- [x] Sources de cybersécurité ajoutées au registre : OWASP, ATT&CK, CWE, CAPEC, NIST, avec licence, usage commercial, version épinglée et SHA-256 par fichier (T-023, ADR-0013) → [`llm/data/SOURCES.md`](llm/data/SOURCES.md), [`llm/sources/`](llm/sources/fetch.py), [`llm/tests/test_sources.py`](llm/tests/test_sources.py)
 - [ ] Jeu d'évaluation d'environ 100 questions, et mesure du modèle de base seul (référence)
 
 ### Phase 4 — Inférence et MVP intégré (1 sem.)

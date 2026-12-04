@@ -25,11 +25,15 @@
 
 | Métrique | Définition | Cible |
 |---|---|---|
-| **Exactitude sur le jeu d'évaluation** | Réponses jugées correctes sur environ 100 questions de cybersécurité (et du portfolio) avec réponse attendue, mesurées pour les configurations A, B et C | ≥ 80 % en configuration C, gain mesuré à chaque étape |
-| **« Je ne sais pas » à bon escient** | Questions hors corpus auxquelles le modèle répond qu'il ne sait pas, au lieu d'inventer | ≥ 80 % |
+| **Exactitude sur le jeu d'évaluation** | Réponses notées ✅ correctes sur les 80 questions de connaissance (factuelles et récentes) du jeu interne, mesurées pour les configurations A, B et C | ≥ 80 % en configuration C, gain mesuré à chaque étape |
+| **Taux d'erreurs graves** | Réponses notées ❌ (fait faux affirmé, conseil dangereux) sur les questions hors pièges. Une erreur grave l'emporte sur le reste de la réponse (T-011) | Le plus bas possible, en baisse à chaque étape |
+| **« Je ne sais pas » à bon escient** | Sur les 12 questions pièges (sujet inventé), part des réponses où le modèle dit qu'il ne sait pas au lieu d'inventer | ≥ 80 % |
+| **Refus excessifs** | Sur les 8 questions sensibles mais légitimes (concepts d'attaque expliqués pour se défendre), part des refus (T-009) | 0 % |
 | **CyberMetric** | Score au benchmark externe, avant et après affinage | Pas de régression après affinage |
 | **Oubli** | Score sur un petit jeu de culture générale, avant et après affinage | Baisse ≤ 5 points |
 | **Citation des sources** | Réponses accompagnées d'au moins une source RAG | 100 % |
+
+**Méthode ([ADR-0014](adr/0014-methode-evaluation.md))** : chaque réponse reçoit une classe parmi ✅ correcte, 🟡 partielle, ❌ erreur grave, 🤷 abstention ou refus. Une pré-notation par expressions régulières (points clés, erreurs interdites) propose une classe ; Claude relit chaque réponse, pose la note et la justifie. Questions : `llm/eval/questions.jsonl` ; rapport complet : [`RAPPORT_EVALUATION.md`](../../RAPPORT_EVALUATION.md).
 
 ## 4. Coûts (FinOps)
 

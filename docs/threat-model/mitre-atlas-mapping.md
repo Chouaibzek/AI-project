@@ -11,7 +11,7 @@
 | LLM Jailbreak | AML.T0054 | T-002 | Classifieur, SFT de refus, guard de sortie | Contrôle prévu |
 | Extraction du prompt système (LLM Meta Prompt Extraction) | AML.T0056 *(à vérifier)* | T-007 | Prompt sans secret, DLP par similarité | Contrôle prévu |
 | LLM Data Leakage | AML.T0057 | T-008 | Données d'entraînement sans données sensibles, DLP sur les canaris, mesure de mémorisation | Contrôle prévu |
-| Poison Training Data | AML.T0020 | T-023 | Provenance et hash, relecture SFT | Contrôle prévu |
+| Poison Training Data | AML.T0020 | T-023 | Provenance et hash (registre `llm/sources/`, ADR-0013, testé), relecture SFT (à faire) | Mitigé (partiel) |
 | Empoisonnement d'une base RAG (RAG Poisoning) | AML.T0070 *(à vérifier)* | T-006 | Corpus versionné, lecture seule | Contrôle prévu |
 | ML Supply Chain Compromise | AML.T0010 | T-022, T-025, T-027, T-039 | Modèle de base épinglé et vérifié par hash, `safetensors`, audit des dépendances, images signées | Contrôle prévu |
 | User Execution — Unsafe ML Artifacts | AML.T0011.000 *(à vérifier)* | T-022 | Pickle interdit, `weights_only=True`, hash | Contrôle prévu |
