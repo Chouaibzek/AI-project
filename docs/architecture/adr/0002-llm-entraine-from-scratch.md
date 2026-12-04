@@ -1,6 +1,6 @@
 # ADR-0002 — LLM maison entraîné from scratch
 
-- **Statut :** Accepté
+- **Statut :** Remplacé par ADR-0010
 - **Date :** 2026-12-03
 - **Composants concernés :** llm, engine
 - **Phase de la feuille de route :** Phase 0

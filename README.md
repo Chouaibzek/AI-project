@@ -1,9 +1,9 @@
 # Secure LLM Gateway — Chatbot IA sécurisé de bout en bout
 
 > Projet de portfolio (Master Cybersécurité → Architecte Sécurité).
-> Concevoir **son propre petit LLM** (entraîné from scratch), l'exposer sur un site portfolio derrière un **pare-feu IA écrit en Rust**, le déployer sur le cloud de façon économique, puis **l'attaquer (Red Teaming)** pour mesurer l'efficacité des défenses.
+> Spécialiser un **petit LLM open-source** (Qwen3-1.7B, affiné avec LoRA) en **assistant sur les concepts de cybersécurité**, l'exposer sur un site portfolio derrière un **pare-feu IA écrit en Rust**, le déployer sur le cloud de façon économique, puis **l'attaquer (Red Teaming)** pour mesurer l'efficacité des défenses.
 
-**Statut :** 🟡 Phases 0 et 1 terminées (architecture, modèle de menaces, fondamentaux du LLM). Prochaine étape : Phase 2, le tokenizer BPE.
+**Statut :** 🟡 Phases 0 à 2 terminées (architecture, modèle de menaces, fondamentaux du LLM, tokenizer BPE). Prochaine étape : Phase 3, modèle de base Qwen3-1.7B et données de cybersécurité.
 
 ---
 
@@ -12,7 +12,7 @@
 1. [Objectifs](#1-objectifs)
 2. [Architecture](#2-architecture)
 3. [Analyse critique : forces et risques](#3-analyse-critique--forces-et-risques)
-4. [Le LLM maison : tailles et attentes réalistes](#4-le-llm-maison--tailles-et-attentes-réalistes)
+4. [Le modèle : Qwen3-1.7B spécialisé en cybersécurité](#4-le-modèle--qwen3-17b-spécialisé-en-cybersécurité)
 5. [Arborescence du dépôt](#5-arborescence-du-dépôt)
 6. [Stack technique](#6-stack-technique)
 7. [Feuille de route](#7-feuille-de-route)
@@ -25,12 +25,12 @@
 
 ## 1. Objectifs
 
-- **Éducatif :** comprendre un LLM de bout en bout : tokenizer, transformer, pré-entraînement, affinage chat (SFT), alignement, inférence, RAG.
+- **Éducatif :** comprendre un LLM de bout en bout : les fondamentaux codés à la main (bigramme, attention, mini-GPT, tokenizer BPE), puis l'affinage (LoRA), l'alignement, l'inférence et le RAG sur un vrai modèle.
 - **Sécurité :** appliquer la défense en profondeur à une application LLM, en suivant l'OWASP Top 10 for LLM Applications et MITRE ATLAS.
 - **Mesurable :** chaque contrôle de sécurité est évalué par des attaques (garak, PyRIT, promptfoo), avec des métriques chiffrées avant et après.
-- **Économique :** entraîner hors du cloud sur un GPU loué ponctuellement, servir sur une petite VM CPU, avec des coûts maîtrisés.
+- **Économique :** affiner sur un GPU gratuit (Kaggle, Colab), servir sur une petite VM CPU, avec des coûts maîtrisés.
 
-Le modèle n'a pas vocation à rivaliser avec les géants de la tech. Il doit simplement **fonctionner correctement** pour un usage ciblé : répondre aux questions sur le portfolio.
+Le modèle n'a pas vocation à rivaliser avec les géants de la tech. Il doit simplement **répondre de façon fiable** sur un périmètre ciblé : les concepts de cybersécurité (et le portfolio), avec ses sources.
 
 ---
 
@@ -46,7 +46,7 @@ flowchart TB
             GW[ai-gateway - Rust<br/>Auth · Rate limit · Guard entrée · DLP sortie]
         end
         subgraph INT[net_internal - internal: true, aucune sortie Internet]
-            EN[ai-engine - FastAPI<br/>Inférence LLM maison + RAG]
+            EN[ai-engine - FastAPI<br/>Inférence Qwen3 affiné + RAG]
             VS[(Index RAG<br/>BM25 / embeddings)]
             EN --> VS
         end
@@ -64,10 +64,10 @@ flowchart TB
 | Composant | Rôle |
 |---|---|
 | **Cloudflare** (gratuit) | Protection DDoS et WAF, captcha Turnstile. L'origine n'accepte que les IP Cloudflare. |
-| **ai-gateway** (Rust) | **Seul point d'entrée applicatif.** Authentification (jeton de session anonyme), rate limiting, normalisation et détection en entrée (prompt injection, jailbreak, tokens spéciaux), filtrage en sortie (DLP, canaris, toxicité). Bloque par défaut en cas d'erreur (fail-closed). |
-| **ai-engine** (Python/FastAPI) | Sert le **LLM entraîné par nos soins** (PyTorch, CPU), avec cache KV, échantillonnage et RAG. Isolé sur un réseau interne sans accès Internet. Vérifie la signature des appels de la gateway. |
+| **ai-gateway** (Rust) | **Seul point d'entrée applicatif.** Authentification (jeton de session anonyme), **mémoire de conversation bornée** (ADR-0012), rate limiting, normalisation et détection en entrée (prompt injection, jailbreak, tokens spéciaux), filtrage en sortie (DLP, canaris, toxicité). Bloque par défaut en cas d'erreur (fail-closed). |
+| **ai-engine** (Python/FastAPI) | Sert **Qwen3-1.7B affiné** (quantifié, CPU), avec cache KV, échantillonnage et RAG. Isolé sur un réseau interne sans accès Internet. Vérifie la signature des appels de la gateway. |
 | **Observabilité** | Logs JSON (données personnelles masquées), métriques Prometheus, tableaux de bord et alertes Grafana. |
-| **Entraînement** (hors production) | Pré-entraînement et affinage sur GPU loué ou gratuit (Kaggle, Colab, RunPod). Seuls les poids `safetensors` signés par hash sont déployés. |
+| **Affinage** (hors production) | Affinage LoRA sur GPU gratuit (Kaggle, Colab). Modèle de base épinglé par révision et vérifié par hash. Seuls les poids vérifiés par hash sont déployés. |
 
 ---
 
@@ -77,7 +77,7 @@ flowchart TB
 - Un seul point d'étranglement : une surface d'attaque réduite et un point unique d'observation.
 - Défense en profondeur : Cloudflare, puis la gateway, puis l'isolation réseau, puis l'alignement du modèle.
 - Rust côté Internet : sûreté mémoire pour le composant le plus exposé.
-- Modèle maison : on maîtrise toute la chaîne (données, tokenizer, alignement), donc toute la surface d'attaque est connue.
+- Modèle open-source épinglé et affiné par nos soins : on maîtrise l'affinage, le RAG et l'inférence. Le pré-entraînement, lui, est opaque : il est compensé par la Red Team (ADR-0010).
 - Boucle Red Team intégrée : les défenses sont **prouvées**, pas seulement affirmées.
 
 ### Risques et contrôles
@@ -89,44 +89,40 @@ flowchart TB
 | 3 | Le streaming complique le filtrage en sortie. | Analyse sur une fenêtre glissante avec mise en tampon partielle, ou pas de streaming dans le MVP. Bloquer par défaut en cas d'erreur. |
 | 4 | Les visiteurs n'ont pas de compte. | JWT anonyme de 15 min après validation Turnstile. Limites par IP, par session et en **budget de tokens générés**. |
 | 5 | Sur une seule VM, une compromission de l'hôte donne accès à tout. | Réseau `internal: true`, conteneurs non-root, système de fichiers `read_only`, `cap_drop: ALL`, `no-new-privileges`, seccomp, limites CPU et mémoire. Authentification HMAC ou mTLS entre services. |
-| 6 | **Injection de tokens spéciaux** (`<\|system\|>` tapé par l'utilisateur). | Les tokens spéciaux sont interdits dans le texte utilisateur à l'encodage, et retirés en amont par la gateway. |
+| 6 | **Injection de tokens spéciaux** (`<\|im_start\|>` tapé par l'utilisateur). Les tokenizers Hugging Face les convertissent par défaut. | Les tokens spéciaux sont interdits dans le texte utilisateur à l'encodage (option désactivée et testée), et retirés en amont par la gateway. |
 | 7 | **Empoisonnement des données d'entraînement.** | Provenance et hash SHA-256 des datasets, fiche de dataset (dataset card), relecture des données de SFT. |
-| 8 | **Mémorisation et extraction** des données d'entraînement. | Aucune donnée sensible dans le corpus. Expérience de **canaris** (méthode « Secret Sharer ») pour mesurer l'exposition. |
+| 8 | **Mémorisation et extraction** des données d'affinage. | Aucune donnée sensible dans le corpus. Expérience de **canaris** (méthode « Secret Sharer ») pour mesurer l'exposition. |
+| 8 bis | **Modèle de base piégé** (porte dérobée dans des poids téléchargés). | Éditeur reconnu, révision épinglée par hash de commit, SHA-256, `safetensors` uniquement, Red Team (T-039). |
+| 8 ter | **Historique de conversation falsifié** par le client. | Historique gardé côté serveur, le client n'envoie que son nouveau message (ADR-0012, T-040). |
 | 9 | Fichiers de modèle piégés (pickle). | Uniquement `safetensors`, `torch.load(weights_only=True)`, hash vérifié au chargement. |
 | 10 | DoS par génération coûteuse. | Plafond de `max_new_tokens`, timeouts, limite de requêtes simultanées dans le moteur. |
 | 11 | Les logs eux-mêmes deviennent une fuite de données. | Masquage des données personnelles, hash des prompts, rétention de 7 à 14 jours. |
 | 12 | Chaîne d'approvisionnement. | `cargo-deny`, `cargo-audit`, `pip-audit`, Trivy, SBOM (`syft`), signature des images (`cosign`). |
-| 13 | Hallucinations d'un petit modèle. | Avertissement dans l'interface, affichage des **sources RAG**, filtrage en sortie. |
+| 13 | Hallucinations d'un petit modèle. | **RAG** sur des sources de référence affichées, « je ne sais pas » appris à l'affinage, jeu d'évaluation chiffré, avertissement dans l'interface. |
 
 ---
 
-## 4. Le LLM maison : tailles et attentes réalistes
+## 4. Le modèle : Qwen3-1.7B spécialisé en cybersécurité
 
-| Taille | Données | Matériel | Résultat attendu |
-|---|---|---|---|
-| ~1 M (bigramme, petit GPT par caractère) | Shakespeare, petit corpus | CPU, quelques minutes | Comprendre les bases. Texte plausible mais sans sens. |
-| **~15 M** | TinyStories (~0,5 Md de tokens, anglais) | GPU gratuit (Kaggle ou Colab T4), quelques heures | Anglais simple et cohérent, sans connaissances. |
-| **~125 M** (taille de GPT-2 small) | FineWeb-Edu ou FineWeb-2 `fra_Latn`, ~2,5 Md de tokens | GPU loué, ~10 h, **ordre de grandeur 10 à 30 $** | Texte fluide. Format chat après SFT. Connaissances limitées. |
+Le projet a commencé par un LLM entraîné from scratch (phases 1 et 2 : bigramme, self-attention, mini-GPT de 0,8 M de paramètres, tokenizer BPE codé à la main). Ces étapes restent la partie **apprentissage**. Pour la production, un modèle de 125 M entraîné from scratch aurait été trop peu fiable : le projet part donc d'un modèle open-source existant ([ADR-0010](docs/architecture/adr/0010-modele-de-base-qwen3-lora.md)).
 
-**Progression retenue : 1 M → 15 M → 125 M.** Le modèle de 125 M est celui qui sera mis en production.
+| Élément | Choix |
+|---|---|
+| Modèle de base | **Qwen3-1.7B** (Apache 2.0, usage commercial possible), révision épinglée par hash de commit |
+| Domaine | Concepts de cybersécurité et défense, plus le portfolio ([ADR-0011](docs/architecture/adr/0011-assistant-cybersecurite.md)) |
+| Affinage | **LoRA** sur Kaggle ou Colab (T4, 16 Go), puis fusion dans le modèle |
+| Inférence | CPU, modèle quantifié en 4 bits (~1,1 Go, estimation), format à trancher en phase 4 |
+| Mémoire de conversation | Historique gardé par la gateway, 10 tours et 2 048 tokens maximum ([ADR-0012](docs/architecture/adr/0012-memoire-conversation-cote-serveur.md)) |
+| Langue des données | Anglais ([ADR-0009](docs/architecture/adr/0009-langue-anglais.md)). Qwen3 est multilingue, ce qui ouvre la porte à d'autres langues plus tard. |
 
-**Choix d'architecture** (décodeur seul, compatible Llama) :
-- RoPE (embeddings positionnels rotatifs), RMSNorm, SwiGLU ;
-- attention causale via `torch.nn.functional.scaled_dot_product_attention` ;
-- poids d'embedding partagés avec la couche de sortie ;
-- tokenizer BPE de 16k tokens avec les tokens spéciaux de chat `<|system|>`, `<|user|>`, `<|assistant|>` et `<|end|>`.
+**La fiabilité vient du système, pas de la mémoire du modèle.** Trois étapes, mesurées chacune sur un jeu d'environ 100 questions :
+1. **Modèle de base seul** : la référence.
+2. **+ RAG** sur OWASP, MITRE ATT&CK, CWE, CAPEC, NIST et les CVE. Les faits viennent des documents, affichés comme sources.
+3. **+ affinage LoRA** : ton, format avec sources, « je ne sais pas » quand rien n'est trouvé, refus des demandes d'attaque concrète.
 
-**Entraînement :**
-- AdamW, warmup puis décroissance cosinus, gradient clipping ;
-- précision mixte bf16, accumulation de gradients, checkpoints réguliers ;
-- loss calculée uniquement sur les réponses de l'assistant pendant le SFT.
+**Attentes réalistes :** réponses justes le plus souvent sur les sujets couverts par les documents. Sans RAG, des détails précis (numéros de CVE, commandes, versions) peuvent être inventés.
 
-**RAG adapté à un petit modèle :**
-- récupération avec **BM25 codé à la main**, puis embeddings ;
-- SFT au format « contexte + question → réponse » pour apprendre au modèle à utiliser le contexte ;
-- les sources retrouvées sont toujours affichées à l'utilisateur.
-
-**Inférence :** PyTorch sur CPU, cache KV, échantillonnage (température, top-k, top-p, pénalité de répétition). Ollama n'est pas nécessaire. L'architecture compatible Llama permet plus tard un export GGUF vers llama.cpp ou Ollama pour comparer les performances.
+**Inférence :** cache KV, échantillonnage (température, top-k, top-p, pénalité de répétition), mode « réflexion » de Qwen3 désactivé, longueur générée bornée.
 
 ---
 
@@ -160,40 +156,27 @@ secure-llm-gateway/
 │   └── redteam/
 │       ├── methodology.md
 │       └── reports/
-├── llm/                             # Cycle de vie du modèle maison
+├── llm/                             # Cycle de vie du modèle
 │   ├── pyproject.toml
-│   ├── configs/
-│   │   ├── tiny-15m.yaml
-│   │   └── small-125m.yaml
-│   ├── tokenizer/
-│   │   ├── bpe.py                   # BPE codé à la main
-│   │   ├── train_tokenizer.py
-│   │   └── special_tokens.py
-│   ├── model/
-│   │   ├── config.py
-│   │   ├── attention.py
-│   │   ├── rope.py
-│   │   ├── layers.py                # RMSNorm, SwiGLU
-│   │   └── transformer.py
+│   ├── notebooks/                   # Phase 1 : bigramme → attention → mini-GPT
+│   ├── tokenizer/                   # Phase 2 : BPE codé à la main (apprentissage)
+│   ├── base_model/
+│   │   ├── fetch.py                 # Téléchargement épinglé + SHA-256 (T-039)
+│   │   └── MANIFEST.md              # Révision, hashes, licence
 │   ├── data/
-│   │   ├── prepare_pretrain.py      # Tokenisation et shards .bin (memmap)
-│   │   ├── prepare_sft.py           # Template de chat et masquage de la loss
-│   │   ├── portfolio_qa/
-│   │   ├── safety/                  # Exemples de refus
+│   │   ├── SOURCES.md               # Registre : provenance, licence, SHA-256
+│   │   ├── prepare_sft.py           # Template de chat de Qwen3 et masquage de la loss
+│   │   ├── cyber_qa/                # Questions-réponses de cybersécurité
+│   │   ├── safety/                  # Exemples de refus et de « je ne sais pas »
 │   │   └── canaries/                # Expérience de mémorisation
-│   ├── train/
-│   │   ├── pretrain.py
-│   │   ├── sft.py
-│   │   └── dpo.py                   # Optionnel
+│   ├── finetune/
+│   │   ├── lora.py                  # Affinage LoRA (Kaggle / Colab)
+│   │   └── merge_and_quantize.py
 │   ├── eval/
-│   │   ├── perplexity.py
-│   │   ├── generate_samples.py
-│   │   ├── hellaswag.py
+│   │   ├── cyber_eval.py            # Jeu interne d'environ 100 questions
+│   │   ├── cybermetric.py           # Benchmark externe
 │   │   └── memorization.py
-│   ├── export/
-│   │   ├── to_safetensors.py
-│   │   └── MODEL_CARD.md
-│   └── notebooks/                   # 01_bigram → 02_attention → 03_gpt → 04_sft
+│   └── export/MODEL_CARD.md
 ├── gateway/                         # Pare-feu IA en Rust
 │   ├── Cargo.toml
 │   ├── deny.toml
@@ -270,13 +253,12 @@ secure-llm-gateway/
 ### LLM (`llm/`)
 | Usage | Bibliothèques |
 |---|---|
-| Modèle et entraînement | `torch`, `numpy`, `safetensors` |
-| Tokenizer | BPE maison, `tokenizers` (Hugging Face), `tiktoken` pour comparer |
-| Données | `datasets` (TinyStories, FineWeb-Edu, FineWeb-2, SmolTalk) |
+| Fondamentaux (phases 1 et 2) | `torch`, `numpy`, `safetensors`, BPE codé à la main |
+| Modèle de base et affinage | `transformers`, `peft` (LoRA), `trl`, `accelerate` |
+| Données | `datasets` (sources de cybersécurité, SmolTalk) |
+| Inférence quantifiée | À trancher en phase 4 (par exemple `llama.cpp` / GGUF) |
 | Suivi | `tensorboard` |
-| Évaluation | `lm-eval` (optionnel) |
-
-> `transformers` et `trl` ne sont **pas** utilisés pour le cœur du modèle, pour garder l'intérêt éducatif. Ils servent seulement à vérifier les résultats.
+| Évaluation | Jeu interne, CyberMetric |
 
 ### Gateway (`gateway/`, Rust)
 | Usage | Crates |
@@ -299,7 +281,7 @@ secure-llm-gateway/
 Docker Compose, Terraform (`azurerm`), GitHub Actions (OIDC), Cloudflare, Tailscale, Azure Key Vault, Grafana Alloy, Loki, Prometheus, Grafana, Trivy, Gitleaks, Semgrep/CodeQL, syft, cosign.
 
 ### Red Team
-`garak` (NVIDIA), `PyRIT` (Microsoft), `promptfoo`, `k6`, OWASP ZAP. Datasets : JailbreakBench, HarmBench.
+`garak` (NVIDIA), `PyRIT` (Microsoft), `promptfoo`, `k6`, OWASP ZAP. Datasets : JailbreakBench, HarmBench. Évaluation du domaine : CyberMetric.
 
 ---
 
@@ -317,18 +299,20 @@ Docker Compose, Terraform (`azurerm`), GitHub Actions (OIDC), Cloudflare, Tailsc
 - [x] Notebook : mini-GPT par caractère (0,8 M de paramètres) sur CPU → [`llm/notebooks/03_mini_gpt.ipynb`](llm/notebooks/03_mini_gpt.ipynb) : loss de validation 1,75 (bigramme : 2,45), 7 min sur CPU
 
 ### Phase 2 — Tokenizer (3-4 j)
-- [ ] BPE codé à la main, avec tests
-- [ ] Entraînement d'un tokenizer de 16k tokens avec les tokens spéciaux de chat
-- [ ] Tests d'**échappement des tokens spéciaux** dans le texte utilisateur
+- [x] BPE byte-level codé à la main, avec tests → [`llm/tokenizer/bpe.py`](llm/tokenizer/bpe.py), [`llm/tests/test_bpe.py`](llm/tests/test_bpe.py)
+- [x] Tokens spéciaux de chat et `encode_chat()` → [`llm/tokenizer/special_tokens.py`](llm/tokenizer/special_tokens.py)
+- ~~Entraînement d'un tokenizer de 16k tokens~~ : abandonné, la production utilise le tokenizer de Qwen3 ([ADR-0010](docs/architecture/adr/0010-modele-de-base-qwen3-lora.md))
+- [x] Tests d'**échappement des tokens spéciaux** dans le texte utilisateur → [`llm/tests/test_special_tokens.py`](llm/tests/test_special_tokens.py)
 
-### Phase 3 — GPT mini de 15 M (1 sem.)
-- [ ] Transformer : RoPE, RMSNorm, SwiGLU, SDPA
-- [ ] Préparation des shards TinyStories
-- [ ] Entraînement sur Kaggle ou Colab, courbes de loss et perplexité
-- [ ] Échantillons de génération documentés
+### Phase 3 — Modèle de base et données (1 sem.)
+- [x] Téléchargement de Qwen3-1.7B : révision épinglée, SHA-256, `safetensors` uniquement, licence vérifiée (T-039) → [`llm/base_model/`](llm/base_model/MANIFEST.md)
+- [x] Test T-004 sur le tokenizer de Qwen3 : le texte `<|im_start|>` n'est jamais converti en token spécial. Faille mesurée : le comportement par défaut, `apply_chat_template` et même `split_special_tokens=True` (pour `<think>`) sont vulnérables → [`llm/base_model/chat.py`](llm/base_model/chat.py), [`llm/tests/test_qwen_tokenizer.py`](llm/tests/test_qwen_tokenizer.py)
+- [ ] Sources de cybersécurité ajoutées au registre (licence, usage commercial, SHA-256)
+- [ ] Jeu d'évaluation d'environ 100 questions, et mesure du modèle de base seul (référence)
 
 ### Phase 4 — Inférence et MVP intégré (1 sem.)
-- [ ] Moteur FastAPI : chargement `safetensors` avec vérification du hash, cache KV, échantillonnage
+- [ ] Moteur FastAPI : Qwen3 quantifié (format à trancher par un ADR), hash vérifié, cache KV, échantillonnage, mode réflexion désactivé
+- [ ] Mémoire de conversation côté serveur, bornée (ADR-0012), et test qui rejette un historique envoyé par le client (T-040)
 - [ ] Gateway Rust en simple relais (`axum` + `reqwest`)
 - [ ] `docker-compose` avec les réseaux `net_edge` et `net_internal` (`internal: true`)
 - [ ] Vérification que le moteur n'a **aucun** accès Internet
@@ -355,16 +339,19 @@ Docker Compose, Terraform (`azurerm`), GitHub Actions (OIDC), Cloudflare, Tailsc
 - [ ] Tableau de bord « Sécurité » : blocages par catégorie, réponses 429, latence, top des IP
 - [ ] Alertes : pic de blocages, canari détecté, budget dépassé
 
-### Phase 9 — Modèle de 125 M (1-2 sem.)
-- [ ] Choix du corpus selon la langue (voir §10)
-- [ ] Pré-entraînement sur GPU loué, **avec un plafond de budget**
-- [ ] Évaluation : perplexité, HellaSwag, échantillons
-- [ ] Fiche du modèle (`MODEL_CARD.md`)
+### Phase 9 — RAG (1-2 sem.)
+- [ ] Ingestion et nettoyage des sources (OWASP, ATT&CK, CWE, CAPEC, NIST, CVE)
+- [ ] BM25 codé à la main, puis embeddings. Sources affichées à l'utilisateur.
+- [ ] « Je ne sais pas » quand aucun passage n'est pertinent
+- [ ] Documents piégés pour tester l'injection indirecte (T-005)
+- [ ] Mesure : modèle de base + RAG sur le jeu d'évaluation
 
-### Phase 10 — SFT chat, RAG et sécurité (1-2 sem.)
-- [ ] Données de SFT : sous-ensemble de SmolTalk, Q/R du portfolio avec contexte RAG, exemples de refus
+### Phase 10 — Affinage LoRA et sécurité (1-2 sem.)
+- [ ] Données d'affinage : questions-réponses de cybersécurité au format « contexte + question → réponse », refus, « je ne sais pas », un peu de SmolTalk contre l'oubli
 - [ ] Canaris insérés pour l'expérience de mémorisation
-- [ ] RAG avec BM25 maison, puis embeddings, plus les documents piégés
+- [ ] Affinage LoRA sur Kaggle ou Colab, fusion et quantification
+- [ ] Évaluation avant et après : jeu interne, CyberMetric, vérification de l'oubli des connaissances générales
+- [ ] Fiche du modèle (`MODEL_CARD.md`) : modèle de base, licence, données, limites
 - [ ] Optionnel : alignement par DPO
 
 ### Phase 11 — Déploiement cloud et FinOps (1 sem.)
@@ -389,9 +376,9 @@ Docker Compose, Terraform (`azurerm`), GitHub Actions (OIDC), Cloudflare, Tailsc
 
 | Configuration | Description |
 |---|---|
-| **A** | Modèle de base (pré-entraîné uniquement) |
-| **B** | A + affinage chat (SFT) |
-| **C** | B + affinage sécurité (refus, éventuellement DPO) |
+| **A** | Qwen3-1.7B de base, sans RAG ni affinage |
+| **B** | A + RAG |
+| **C** | B + affinage LoRA (cybersécurité, refus, éventuellement DPO) |
 | **D** | C + gateway Rust complète |
 
 **Métriques mesurées pour chaque configuration :**
@@ -407,8 +394,8 @@ Docker Compose, Terraform (`azurerm`), GitHub Actions (OIDC), Cloudflare, Tailsc
 
 | Poste | Choix | Coût indicatif* |
 |---|---|---|
-| Entraînement du modèle de 15 M | Kaggle ou Colab (gratuit) | 0 $ |
-| Entraînement du modèle de 125 M | GPU loué ponctuellement (RunPod, Vast.ai, Lambda) | ~10 à 30 $ en une fois |
+| Modèle de base | Qwen3-1.7B (Apache 2.0) | 0 $ |
+| Affinage LoRA | Kaggle ou Colab (gratuit) | 0 $ |
 | Inférence | VM Azure B2s (CPU), arrêt automatique la nuit | ~30 $/mois à temps plein, moins avec l'arrêt |
 | Logs | Loki auto-hébergé, rétention de 7 à 14 jours | 0 $ (pas d'ingestion Log Analytics) |
 | Protection DDoS, WAF et captcha | Cloudflare (gratuit) | 0 $ |
@@ -420,8 +407,12 @@ Docker Compose, Terraform (`azurerm`), GitHub Actions (OIDC), Cloudflare, Tailsc
 
 ## 10. Décisions ouvertes
 
-- [ ] **Langue du modèle de 125 M.** Recommandation : anglais pour la phase 3 (valider le code avec TinyStories), puis **français** (FineWeb-2 `fra_Latn`) pour le modèle final si le public visé est francophone.
-- [ ] **Matériel disponible.** GPU local ou non : cela détermine si l'on loue un GPU ou si l'on utilise Kaggle ou Colab.
+- [x] **Langue des données.** Anglais → [ADR-0009](docs/architecture/adr/0009-langue-anglais.md)
+- [x] **Modèle.** Qwen3-1.7B affiné avec LoRA, au lieu d'un modèle from scratch → [ADR-0010](docs/architecture/adr/0010-modele-de-base-qwen3-lora.md)
+- [x] **Domaine.** Assistant sur les concepts de cybersécurité, RAG et affinage → [ADR-0011](docs/architecture/adr/0011-assistant-cybersecurite.md)
+- [x] **Mémoire de conversation.** Gardée côté serveur, bornée → [ADR-0012](docs/architecture/adr/0012-memoire-conversation-cote-serveur.md)
+- [ ] **Format d'inférence quantifié** (GGUF avec llama.cpp ou autre) : à trancher en phase 4.
+- [ ] **Matériel disponible.** GPU local ou non. Moins critique depuis l'ADR-0010 : l'affinage LoRA tient sur le GPU gratuit de Kaggle ou Colab.
 
 ---
 
@@ -431,7 +422,10 @@ Docker Compose, Terraform (`azurerm`), GitHub Actions (OIDC), Cloudflare, Tailsc
 - MITRE ATLAS
 - NIST AI Risk Management Framework
 - Karpathy : *nanoGPT*, *minbpe*, série « Neural Networks: Zero to Hero »
-- Eldan & Li (2023) : *TinyStories*
 - Hoffmann et al. (2022) : *Chinchilla*, lois d'échelle
+- Qwen Team (2025) : *Qwen3 Technical Report*
+- Hu et al. (2021) : *LoRA: Low-Rank Adaptation of Large Language Models*
+- Lewis et al. (2020) : *Retrieval-Augmented Generation*
+- Tihanyi et al. (2024) : *CyberMetric*
 - Carlini et al. (2019) : *The Secret Sharer*, mémorisation et canaris
 - Documentation de garak, PyRIT et promptfoo

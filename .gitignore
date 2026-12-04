@@ -27,3 +27,7 @@ gateway/target/
 
 # --- Résultats Red Team bruts (peuvent contenir du contenu nuisible généré) ---
 redteam/results/
+
+# --- Modèle de base téléchargé (vérifié par llm/base_model/manifest.json) ---
+llm/base_model/weights/
+llm/base_model/_pin_tmp/
